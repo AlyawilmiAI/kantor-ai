@@ -5,6 +5,9 @@
 //  Tidak perlu "npm install". Cukup Node.js versi 18 ke atas.
 // =============================================================
 
+// Zona waktu jadwal: WIB (penting saat dijalankan di server luar negeri seperti Render)
+process.env.TZ = process.env.TZ || 'Asia/Jakarta';
+
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -12,6 +15,10 @@ const crypto = require('crypto');
 const { TIM, instruksiLengkap } = require('./agents');
 
 const PORT = Number(process.env.PORT) || 3000;
+// Di laptop: hanya bisa dibuka dari laptop itu sendiri. Di Render: terbuka ke internet (dilindungi password).
+const HOST = process.env.HOST || (process.env.RENDER ? '0.0.0.0' : '127.0.0.1');
+const PASSWORD = process.env.KANTOR_PASSWORD || '';
+const TOKEN = PASSWORD ? crypto.createHmac('sha256', PASSWORD).update('kantor-ai-sesi').digest('hex') : '';
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, 'data');
 const FILE_KERJA = path.join(DATA_DIR, 'kerja.json');
@@ -53,6 +60,8 @@ function tulisJSON(file, isi) {
 let config = { ...CONFIG_AWAL, ...bacaJSON(FILE_CONFIG, {}) };
 let kerja = bacaJSON(FILE_KERJA, []);
 if (!fs.existsSync(FILE_CONFIG)) tulisJSON(FILE_CONFIG, config);
+// API key dari pengaturan Render (Environment) selalu diutamakan
+if (process.env.GEMINI_API_KEY) { config.apiKey = process.env.GEMINI_API_KEY; config.provider = 'gemini'; }
 const simpanConfig = () => tulisJSON(FILE_CONFIG, config);
 const simpanKerja = () => { kerja = kerja.slice(0, MAX_HASIL); tulisJSON(FILE_KERJA, kerja); };
 
@@ -218,10 +227,31 @@ function configAman() {
   return { ...lain, adaKey: !!apiKey, keyAkhir: apiKey ? apiKey.slice(-4) : '' };
 }
 
+// ---------- password ----------
+function sudahLogin(req) {
+  if (!PASSWORD) return true;
+  const c = (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('sesi='));
+  const t = c ? c.slice(5) : '';
+  return t.length === TOKEN.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(TOKEN));
+}
+const BEBAS = new Set(['/login.html', '/api/login', '/sehat']);
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const p = url.pathname;
   try {
+    if (p === '/sehat') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+    if (p === '/api/login' && req.method === 'POST') {
+      const { password } = await bacaBody(req);
+      if (!PASSWORD || String(password) !== PASSWORD) { await new Promise(r => setTimeout(r, 1200)); return kirim(res, 401, { error: 'Password salah.' }); }
+      const aman = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': `sesi=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${aman}` });
+      return res.end('{"ok":true}');
+    }
+    if (!BEBAS.has(p) && !sudahLogin(req)) {
+      if (p.startsWith('/api/')) return kirim(res, 401, { error: 'Silakan login dulu.' });
+      res.writeHead(302, { location: '/login.html' }); return res.end();
+    }
     if (p === '/api/status' && req.method === 'GET') {
       return kirim(res, 200, { tim: TIM.map(({ instruksi, ...a }) => a), kerja, config: configAman(), sibuk: [...sedangKerja], hariIni: hariIni() });
     }
@@ -274,9 +304,10 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, HOST, () => {
   console.log('\n  ✅ Kantor AI Alya sudah jalan!');
   console.log(`  👉 Buka di browser: http://localhost:${PORT}`);
+  console.log(`  Zona waktu: ${process.env.TZ} · Password: ${PASSWORD ? 'aktif' : 'tidak dipakai'}`);
   console.log('  Biarkan jendela ini terbuka supaya jadwal otomatis tetap berjalan.');
   console.log('  Untuk berhenti: tekan Ctrl + C\n');
 });
