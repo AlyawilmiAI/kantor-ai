@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kantor AI Alya</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tenang, rapi, seperti papan kerja kantor kecil
+   IDEA: papan absen karyawan — tiap karyawan AI punya kartu, hasil kerjanya masuk ke meja periksa
+   PICTURE: deretan kartu karyawan dengan avatar huruf, angka kerja, dan tombol beri tugas
+   COLOUR+TYPE: hitam-putih + satu bidang mint; Space Grotesk untuk judul, Inter untuk isi
+   LAYOUT: bilah atas, pita mint berisi angka, grid tim, lalu meja hasil kerja */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0f10);--ink:light-dark(#111214,#eef0ee);--mut:light-dark(#5d6268,#a3a9ad);--line:light-dark(#e4e6e8,#26292c);--card:light-dark(#ffffff,#16181a);--mint:light-dark(#b8f5d0,#163d2a);--mintInk:light-dark(#0c3b24,#c9f8dc);--warn:light-dark(#9a3b0c,#ffb48a);--ok:light-dark(#0c6b3c,#7fe0aa)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #2fbf71;outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:18px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--ink);color:var(--mint);display:grid;place-items:center;font:700 18px "Space Grotesk"}
+.brand small{display:block;color:var(--mut);font-size:13px}
+.setup{display:none;margin:0 0 16px;padding:14px 16px;border-radius:12px;border:1px dashed var(--warn);color:var(--warn)}
+.setup.on{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="logo">A</div><div><h1 style="font-size:22px">Kantor AI Alya</h1><small id="tgl">Memuat…</small></div></div>
+    <button class="btn ghost" id="bukaSetel">Pengaturan</button>
+  </header>
+  <div class="setup" id="setup"><span>API key belum diisi, jadi tim belum bisa bekerja. Isi dulu di Pengaturan (gratis dari Google AI Studio).</span><button class="btn" id="setupBtn">Isi sekarang</button></div>
+</div>
+
+<style>
+.hero{background:var(--mint);color:var(--mintInk)}
+.heroIn{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,2fr);gap:32px;align-items:end;padding-block:clamp(28px,4vw,52px)}
+.hero h2{font-size:clamp(32px,4.4vw,48px)}
+.hero p{margin:10px 0 18px;max-width:46ch}
+.hero .btn{background:var(--mintInk);color:var(--mint);border-color:var(--mintInk)}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.num{border-top:2px solid var(--mintInk);padding-top:10px}
+.num b{display:block;font:700 clamp(36px,5vw,56px)/1 "Space Grotesk"}
+.num span{font-size:14px}
+@media(max-width:760px){.heroIn{grid-template-columns:1fr}}
+</style>
+<section class="hero">
+  <div class="wrap heroIn">
+    <div>
+      <h2 id="sapa">Halo, Alya</h2>
+      <p id="ringkas">Tim AI-mu siap bekerja.</p>
+      <button class="btn" id="cekSemua">Minta Raka cek semua hasil</button>
+    </div>
+    <div class="nums">
+      <div class="num"><b id="nMinggu">0</b><span>hasil kerja 7 hari terakhir</span></div>
+      <div class="num"><b id="nDraf">0</b><span>menunggu diperiksa</span></div>
+      <div class="num"><b id="nSiap">0</b><span>siap dipakai</span></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.sec{padding:clamp(28px,4vw,52px) 0}
+.secHead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.secHead h2{font-size:30px}.secHead p{margin:4px 0 0;color:var(--mut)}
+.team{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.agent{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.aTop{display:flex;gap:12px;align-items:center}
+.av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 20px "Space Grotesk";flex:none;position:relative}
+.av i{position:absolute;right:-1px;bottom:-1px;width:13px;height:13px;border-radius:50%;background:#9aa0a6;border:2px solid var(--card)}
+.av i.on{background:#2fbf71}.av i.busy{background:#f0a020;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{opacity:.35}}
+.aTop h3{font-size:19px}.aTop small{color:var(--mut);font-size:14px}
+.agent p{margin:0;font-size:15px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;background:light-dark(#f4f5f6,#1d2022);border-radius:10px;padding:8px 4px}
+.stats b{display:block;font:700 20px "Space Grotesk"}.stats span{font-size:13px;color:var(--mut)}
+.meta{font-size:13px;color:var(--mut)}
+.agent .btn{margin-top:auto}
+</style>
+<section class="sec">
+  <div class="wrap">
+    <div class="secHead"><div><h2>Tim kamu</h2><p>Titik hijau: aktif 3 hari terakhir. Oranye: sedang bekerja.</p></div></div>
+    <div class="team" id="team"></div>
+  </div>
+</section>
+
+<style>
+.desk{border-top:1px solid var(--line)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.item{border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.item summary{list-style:none;cursor:pointer;padding:14px 16px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.item summary::-webkit-details-marker{display:none}
+.item .av{width:36px;height:36px;font-size:15px}
+.item h4{margin:0;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item small{color:var(--mut);font-size:13px}
+.tag{font-size:13px;padding:3px 10px;border-radius:999px;white-space:nowrap;border:1px solid var(--line)}
+.tag.siap{color:var(--ok);border-color:currentColor}.tag.revisi{color:var(--warn);border-color:currentColor}.tag.selesai{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.body{padding:0 16px 16px;border-top:1px solid var(--line)}
+.note{margin:14px 0 0;padding:10px 12px;border-radius:10px;background:light-dark(#fff4ec,#2a1c12);color:var(--warn);font-size:14px}
+.note.ok{background:light-dark(#eafaf1,#11271b);color:var(--ok)}
+.out{font-size:15px;max-width:75ch}.out h1,.out h2,.out h3{font-size:18px;margin:16px 0 6px}.out ul{padding-left:20px}.out li{margin-bottom:4px}.out hr{border:0;border-top:1px solid var(--line);margin:16px 0}.out code{background:light-dark(#f1f2f3,#22262a);padding:1px 6px;border-radius:6px;font-size:14px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acts .btn{min-height:40px;font-size:14px;padding:0 14px}
+.empty{padding:36px 16px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+</style>
+<section class="sec desk">
+  <div class="wrap">
+    <div class="secHead"><div><h2>Meja hasil kerja</h2><p>Semua hasil tersimpan di laptopmu (folder data).</p></div></div>
+    <div class="chips" id="fAgen"></div>
+    <div class="chips" id="fStatus" style="margin-top:8px"></div>
+    <div class="list" id="list"></div>
+  </div>
+</section>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(680px,94vw);max-height:90vh;background:var(--card);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dIn{padding:22px;display:flex;flex-direction:column;gap:14px}
+.dHead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:6px}
+input,select,textarea{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+textarea{min-height:120px;resize:vertical}
+.hint{font-size:13px;color:var(--mut);margin:4px 0 0}
+.jrow{display:grid;grid-template-columns:auto 170px 110px minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:8px}
+.jrow input[type=checkbox]{width:22px;height:22px}
+.x{min-height:40px;min-width:40px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer}
+@media(max-width:600px){.jrow{grid-template-columns:auto 1fr 90px}.jrow .jt{grid-column:1/-1}}
+.msg{font-size:14px;padding:10px 12px;border-radius:10px;display:none}.msg.on{display:block}
+.msg.err{background:light-dark(#fff0ec,#2c1510);color:var(--warn)}.msg.wait{background:light-dark(#f4f5f6,#1d2022)}
+</style>
+
+<dialog id="dTugas"><form class="dIn" id="fTugas">
+  <div class="dHead"><h2 id="dJudul" style="font-size:22px">Beri tugas</h2><button type="button" class="x" data-tutup aria-label="Tutup">✕</button></div>
+  <div class="chips" id="preset"></div>
+  <div><label for="isiTugas">Tugas</label><textarea id="isiTugas" placeholder="Tulis tugasnya sejelas mungkin…"></textarea></div>
+  <div class="msg" id="msgTugas"></div>
+  <button class="btn" id="kirimTugas">Kerjakan</button>
+</form></dialog>
+
+<dialog id="dSetel"><form class="dIn" id="fSetel">
+  <div class="dHead"><h2 style="font-size:22px">Pengaturan</h2><button type="button" class="x" data-tutup aria-label="Tutup">✕</button></div>
+  <div><label for="sProv">Otak AI</label>
+    <select id="sProv"><option value="gemini">Google Gemini (ada versi gratis)</option><option value="claude">Claude (Anthropic, berbayar)</option><option value="demo">Mode demo (tanpa AI, untuk coba tampilan)</option></select></div>
+  <div><label for="sKey">API key</label><input id="sKey" type="password" autocomplete="off" placeholder="Tempel API key di sini">
+    <p class="hint" id="keyInfo">Gemini: ambil gratis di aistudio.google.com → Get API key. Key disimpan di file config.json di laptopmu.</p></div>
+  <div><label for="sModel">Model</label><input id="sModel"><p class="hint">Gemini: gemini-3.6-flash (atau gemini-3.5-flash-lite kalau kena batas). Claude: claude-haiku-5-5.</p></div>
+  <div><label for="sProfil">Tentang kamu (dibaca semua karyawan)</label><textarea id="sProfil"></textarea></div>
+  <div><label>Jadwal otomatis (jalan selama program & laptop menyala)</label><div id="jList"></div>
+    <button type="button" class="btn ghost" id="tambahJ" style="min-height:40px">+ Tambah jadwal</button></div>
+  <div class="msg" id="msgSetel"></div>
+  <button class="btn">Simpan pengaturan</button>
+</form></dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
