@@ -7,6 +7,7 @@ const STATUS = { draf: 'Belum dicek', siap: 'Siap dipakai', revisi: 'Perlu revis
 
 async function api(url, opt = {}) {
   const r = await fetch(url, { headers: { 'content-type': 'application/json' }, ...opt, body: opt.body ? JSON.stringify(opt.body) : undefined });
+  if (r.status === 401) { location.href = '/login.html'; throw new Error('Silakan login dulu.'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Terjadi kesalahan');
   return j;

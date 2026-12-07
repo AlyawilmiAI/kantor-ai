@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk · Kantor AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0f10);--ink:light-dark(#111214,#eef0ee);--mut:light-dark(#5d6268,#a3a9ad);--line:light-dark(#e4e6e8,#26292c);--mint:light-dark(#b8f5d0,#163d2a);--mintInk:light-dark(#0c3b24,#c9f8dc);--warn:light-dark(#9a3b0c,#ffb48a)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--mint);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:16px}
+form{width:min(380px,100%);background:var(--bg);border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.15)}
+.logo{width:48px;height:48px;border-radius:12px;background:var(--ink);color:var(--mint);display:grid;place-items:center;font:700 22px "Space Grotesk"}
+h1{font:700 28px/1.1 "Space Grotesk",sans-serif;margin:0}
+p{margin:0;color:var(--mut)}
+input{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{min-height:48px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:600 16px Inter,sans-serif;cursor:pointer}
+button:disabled{opacity:.5}
+input:focus-visible,button:focus-visible{outline:3px solid #2fbf71;outline-offset:2px}
+.err{color:var(--warn);font-size:14px;min-height:20px}
+</style>
+</head>
+<body>
+<form id="f">
+  <div class="logo">A</div>
+  <h1>Kantor AI Alya</h1>
+  <p>Masukkan password untuk masuk ke kantor.</p>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" autofocus aria-label="Password">
+  <div class="err" id="err"></div>
+  <button id="btn">Masuk</button>
+</form>
+<script>
+{
+  const f = document.getElementById('f'), btn = document.getElementById('btn'), err = document.getElementById('err');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    btn.disabled = true; err.textContent = '';
+    try {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: document.getElementById('pw').value }) });
+      if (r.ok) location.href = '/';
+      else err.textContent = 'Password salah. Coba lagi.';
+    } catch { err.textContent = 'Tidak bisa terhubung ke server.'; }
+    btn.disabled = false;
+  });
+}
+</script>
+</body>
+</html>
